@@ -22,9 +22,30 @@ export function getDevResetLink(email: string): string | null {
   return entry.url;
 }
 
+const trustedOrigins = Array.from(
+  new Set(
+    [
+      env.BETTER_AUTH_URL,
+      env.NEXT_PUBLIC_APP_URL,
+      "http://localhost:3000",
+      "http://localhost:3001",
+      "http://localhost:3011",
+      "https://*.vercel.app",
+      process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null,
+      process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : null,
+      process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : null,
+    ].filter((origin): origin is string => Boolean(origin)),
+  ),
+);
+
+const isHttpsDeployment = Boolean(process.env.VERCEL) || env.BETTER_AUTH_URL.startsWith("https://");
+
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
+  trustedOrigins,
   rateLimit: {
     enabled: false, // Enforced in /api/auth/[...all]/route.ts (5 attempts / 15 min per IP+email)
   },
@@ -53,11 +74,11 @@ export const auth = betterAuth({
     },
   },
   advanced: {
-    useSecureCookies: process.env.NODE_ENV === "production",
+    useSecureCookies: isHttpsDeployment,
     defaultCookieAttributes: {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttpsDeployment,
     },
   },
   databaseHooks: {
