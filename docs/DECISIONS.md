@@ -24,6 +24,16 @@ Approved by: Claude (Phase 0) — confirm
 
 ## D-004 — Project location
 Date: 20 Nov 2026
-Decision: `C:\dev\dealpilot-ai` (same parent as other projects) instead of `C:\projects\dealpilot-ai` from the build plan.
-Reason: `C:\dev` already exists on Emon's PC.
-Approved by: Emon — confirm
+Decision: `C:\projects\dealpilot-ai` (matches blueprint Tab 03).
+Reason: Workspace created at `C:\projects\dealpilot-ai`.
+Approved by: Emon
+
+## D-005 — Early-Phase Product Defaults (Q1, Q2, Phase 2–7)
+Date: 20 Nov 2026
+Decision:
+- Q1 (BD Visibility): BD Executives see only own/assigned leads by default; Owner/Manager see all. Configurable per organization in Workspace Settings.
+- Q2 (Email Verification): Not required in MVP since signup is invitation-only; can be enabled in production.
+- Phase 2–7 Defaults: Keep blueprint defaults (10 service options, 6 deal pipeline stages, Won Value + Meetings + Proposals targets, `DC-PRP-2026-001` proposal numbering, 0% default VAT configurable in Settings).
+- Local env file: Use `.env` (gitignored) so both Next.js and Prisma 7 (`prisma.config.ts`) load the same file seamlessly.
+Reason: Confirmed by Emon during Master Prompt approval before Phase 0 verification.
+Approved by: Emon
