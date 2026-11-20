@@ -144,9 +144,87 @@ async function main() {
 
   await prisma.appMeta.upsert({
     where: { key: "schema_phase" },
-    create: { key: "schema_phase", value: "2" },
-    update: { value: "2" },
+    create: { key: "schema_phase", value: "8" },
+    update: { value: "8" },
   });
+
+  // Seed default Pipeline & 6 stages
+  let defaultPipeline = await prisma.pipeline.findFirst({
+    where: { organizationId: org.id, isDefault: true },
+  });
+  if (!defaultPipeline) {
+    defaultPipeline = await prisma.pipeline.create({
+      data: {
+        organizationId: org.id,
+        name: "Sales Pipeline",
+        isDefault: true,
+        isActive: true,
+      },
+    });
+    const stages = [
+      { name: "Requirement Analysis", sortOrder: 1, probabilityDefault: 20, isWon: false, isLost: false },
+      { name: "Proposal Pending", sortOrder: 2, probabilityDefault: 35, isWon: false, isLost: false },
+      { name: "Proposal Sent", sortOrder: 3, probabilityDefault: 50, isWon: false, isLost: false },
+      { name: "Follow-up / Negotiation", sortOrder: 4, probabilityDefault: 70, isWon: false, isLost: false },
+      { name: "Won", sortOrder: 5, probabilityDefault: 100, isWon: true, isLost: false },
+      { name: "Lost", sortOrder: 6, probabilityDefault: 0, isWon: false, isLost: true },
+    ];
+    for (const s of stages) {
+      await prisma.pipelineStage.create({
+        data: { organizationId: org.id, pipelineId: defaultPipeline.id, ...s },
+      });
+    }
+  }
+
+  // Seed default Proposal Template ("Corporate Website Proposal")
+  const existingTemplate = await prisma.proposalTemplate.findFirst({
+    where: { organizationId: org.id, name: "Corporate Website Proposal" },
+  });
+  if (!existingTemplate) {
+    const sections = [
+      { key: "executive_overview", title: "Executive Overview", aiEnabled: true, required: true, defaultContent: "We are pleased to present this proposal tailored to your organization's digital goals." },
+      { key: "project_understanding", title: "Project Understanding", aiEnabled: true, required: true, defaultContent: "Summary of client objectives, target audience, and business challenges." },
+      { key: "proposed_solution", title: "Proposed Solution", aiEnabled: true, required: true, defaultContent: "Modern, fast, responsive corporate digital presence built with scalable architecture." },
+      { key: "sitemap_inventory", title: "Sitemap / Page Inventory", aiEnabled: true, required: true, defaultContent: "Home, About Us, Services/Solutions, Portfolio/Projects, News/Insights, Career, Contact." },
+      { key: "functional_scope", title: "Functional Scope", aiEnabled: true, required: true, defaultContent: "CMS management, inquiry capture, SEO structure, security hardening, and analytics." },
+      { key: "technical_approach", title: "Technical Approach", aiEnabled: true, required: false, defaultContent: "Clean modular stack, mobile-first layout, WCAG accessibility, and automated backups." },
+      { key: "deliverables", title: "Deliverables", aiEnabled: true, required: true, defaultContent: "UI/UX design, frontend & backend build, CMS training, QA report, and production launch." },
+      { key: "project_timeline", title: "Project Timeline", aiEnabled: true, required: true, defaultContent: "Week 1–2 Discovery & UI/UX, Week 3–5 Development, Week 6 QA & Launch." },
+      { key: "support_warranty", title: "Support & Warranty", aiEnabled: false, required: true, defaultContent: "90-day post-launch warranty for bug fixes; optional annual maintenance SLA available." },
+      { key: "assumptions_exclusions", title: "Assumptions & Exclusions", aiEnabled: false, required: false, defaultContent: "Third-party paid licenses, stock assets, and domain/hosting fees unless listed in pricing." },
+      { key: "terms_conditions", title: "Terms & Conditions", aiEnabled: false, required: true, defaultContent: "Proposal valid for 30 days. Payments due against milestone sign-offs." },
+      { key: "about_dcastalia", title: "About Dcastalia", aiEnabled: false, required: false, defaultContent: "Dcastalia Limited is a full-service software and digital engineering agency based in Dhaka." },
+    ];
+    await prisma.proposalTemplate.create({
+      data: {
+        organizationId: org.id,
+        name: "Corporate Website Proposal",
+        serviceType: "Corporate Website",
+        sectionsJson: sections,
+        version: 1,
+        isActive: true,
+      },
+    });
+  }
+
+  // Seed default approved Knowledge Base document
+  const existingKb = await prisma.knowledgeDocument.findFirst({
+    where: { organizationId: org.id, title: "Dcastalia Corporate Profile & Web Playbook" },
+  });
+  if (!existingKb) {
+    await prisma.knowledgeDocument.create({
+      data: {
+        organizationId: org.id,
+        title: "Dcastalia Corporate Profile & Web Playbook",
+        category: "playbook",
+        version: 1,
+        status: "approved",
+        content:
+          "Dcastalia Limited (Dhaka, Bangladesh) builds high-performance corporate websites, real estate portals, e-commerce platforms, custom software, and enterprise web applications. Key discovery questions: current website pain points, target launch date, CMS editing needs, integrations (ERP/CRM), and lead capture goals.",
+        uploadedById: ownerUser.id,
+      },
+    });
+  }
 
   // Seed default industries (global)
   const defaultIndustries = [

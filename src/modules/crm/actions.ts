@@ -18,6 +18,7 @@ import {
   updateContact,
   updateLead,
 } from "./service";
+import { applyLeadCreatedAutomation } from "@/modules/automations/service";
 import type {
   CreateCompanyInput,
   CreateContactInput,
@@ -133,8 +134,10 @@ export async function quickCreateLeadAction(
   try {
     const ctx = await requireOrgContext();
     const lead = await quickCreateLead(ctx, input);
+    await applyLeadCreatedAutomation(ctx, lead.id);
     revalidatePath("/leads");
     revalidatePath("/companies");
+    revalidatePath("/tasks");
     revalidatePath("/dashboard");
     return ok({ id: lead.id, companyName: lead.company.name });
   } catch (err) {

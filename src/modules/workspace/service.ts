@@ -1,7 +1,7 @@
 import "server-only";
 import { hashPassword } from "better-auth/crypto";
 import { prisma } from "@/lib/db/client";
-import type { PrismaClient } from "@/generated/prisma/client";
+import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { AppError } from "@/lib/errors";
 import {
   parseWorkspaceSettings,
@@ -64,7 +64,14 @@ export async function updateWorkspace(
   requirePermission(ctx, "workspace.manage");
   const input = updateWorkspaceSchema.parse(rawInput);
 
+  const existingSettings = await db.organization.findUnique({
+    where: { id: ctx.organizationId },
+    select: { settingsJson: true },
+  });
+  const current = parseWorkspaceSettings(existingSettings?.settingsJson);
+
   const settingsJson = {
+    ...current,
     aiEnabled: input.aiEnabled,
     bdVisibility: input.bdVisibility,
     vatPercent: input.vatPercent,
@@ -81,7 +88,7 @@ export async function updateWorkspace(
         defaultCurrency: input.defaultCurrency,
         locale: input.locale,
         industry: input.industry ?? null,
-        settingsJson,
+        settingsJson: settingsJson as unknown as Prisma.InputJsonValue,
       },
     });
 

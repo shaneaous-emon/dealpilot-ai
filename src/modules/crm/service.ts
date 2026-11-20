@@ -811,10 +811,13 @@ export async function globalSearch(
 ) {
   const q = rawQuery.trim();
   if (q.length < 2) {
-    return { companies: [], contacts: [], leads: [] };
+    return { companies: [], contacts: [], leads: [], deals: [], proposals: [] };
   }
 
-  const [companies, contacts, leads] = await Promise.all([
+  const canReadAllDeals =
+    hasPermission(ctx, "deals.read_all") || ctx.organization.settings.bdVisibility === "all";
+
+  const [companies, contacts, leads, deals, proposals] = await Promise.all([
     hasPermission(ctx, "companies.read")
       ? db.company.findMany({
           where: {
@@ -860,9 +863,41 @@ export async function globalSearch(
           take: 6,
         })
       : [],
+    hasPermission(ctx, "deals.read_all") || hasPermission(ctx, "deals.write")
+      ? db.deal.findMany({
+          where: {
+            organizationId: ctx.organizationId,
+            deletedAt: null,
+            ...(canReadAllDeals ? {} : { ownerId: ctx.userId }),
+            OR: [{ name: { contains: q } }, { company: { name: { contains: q } } }],
+          },
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            company: { select: { name: true } },
+          },
+          take: 6,
+        })
+      : [],
+    hasPermission(ctx, "proposals.read")
+      ? db.proposal.findMany({
+          where: {
+            organizationId: ctx.organizationId,
+            OR: [{ title: { contains: q } }, { proposalNumber: { contains: q } }],
+          },
+          select: {
+            id: true,
+            title: true,
+            proposalNumber: true,
+            status: true,
+          },
+          take: 6,
+        })
+      : [],
   ]);
 
-  return { companies, contacts, leads };
+  return { companies, contacts, leads, deals, proposals };
 }
 
 // ============================================================================

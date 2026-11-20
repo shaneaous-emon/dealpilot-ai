@@ -2,8 +2,12 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft, Globe, Mail, Phone } from "lucide-react";
 import { requireOrgContext } from "@/lib/org-context";
+import { hasPermission } from "@/lib/permissions";
 import { getCompanyById } from "@/modules/crm/service";
+import { listTimeline } from "@/modules/activities/service";
+import { formatDateTime } from "@/lib/format/date";
 import { PageHeader } from "@/components/shared/page-header";
+import { ActivityTimeline } from "@/components/shared/activity-timeline";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusChip } from "@/components/shared/status-chip";
@@ -19,7 +23,10 @@ export default async function CompanyDetailPage({
 }) {
   const ctx = await requireOrgContext();
   const { id } = await params;
-  const company = await getCompanyById(ctx, id);
+  const [company, timeline] = await Promise.all([
+    getCompanyById(ctx, id),
+    listTimeline(ctx, { entityType: "company", entityId: id }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -121,6 +128,22 @@ export default async function CompanyDetailPage({
           </CardContent>
         </Card>
       </div>
+
+      <ActivityTimeline
+        entityType="company"
+        entityId={company.id}
+        companyId={company.id}
+        canLog={hasPermission(ctx, "tasks.write")}
+        items={timeline.map((a) => ({
+          id: a.id,
+          activityType: a.activityType,
+          subject: a.subject,
+          body: a.body,
+          direction: a.direction,
+          occurredAtLabel: formatDateTime(a.occurredAt, ctx.organization.timezone),
+          actorName: a.actor?.name ?? "System",
+        }))}
+      />
     </div>
   );
 }

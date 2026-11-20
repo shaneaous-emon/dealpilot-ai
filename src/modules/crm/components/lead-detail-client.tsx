@@ -3,9 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, Loader2, Save } from "lucide-react";
+import { Archive, ArrowRightCircle, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { archiveLeadAction, updateLeadAction } from "@/modules/crm/actions";
+import { convertLeadToDealAction } from "@/modules/sales/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,12 +19,14 @@ export function LeadDetailClient({
   owners,
   canWrite,
   canAssign,
+  canCreateDeal,
 }: {
   lead: {
     id: string;
     status: string;
     health: string;
     ownerId: string;
+    convertedDealId: string | null;
     estimatedValue: string | null;
     needSummary: string | null;
     budgetRange: string | null;
@@ -43,8 +46,10 @@ export function LeadDetailClient({
   owners: { id: string; name: string }[];
   canWrite: boolean;
   canAssign: boolean;
+  canCreateDeal: boolean;
 }) {
   const router = useRouter();
+  const [converting, setConverting] = React.useState(false);
   const [status, setStatus] = React.useState(lead.status);
   const [health, setHealth] = React.useState(lead.health);
   const [ownerId, setOwnerId] = React.useState(lead.ownerId);
@@ -93,6 +98,22 @@ export function LeadDetailClient({
     }
     toast.success("Lead archived");
     router.push("/leads");
+    router.refresh();
+  }
+
+  async function handleConvertToDeal() {
+    setConverting(true);
+    const res = await convertLeadToDealAction({
+      leadId: lead.id,
+      amount: estimatedValue ? Number(estimatedValue) : undefined,
+    });
+    setConverting(false);
+    if (!res.ok) {
+      toast.error(res.error.message);
+      return;
+    }
+    toast.success("Lead converted to Deal");
+    router.push(`/deals/${res.data.dealId}`);
     router.refresh();
   }
 
@@ -270,6 +291,39 @@ export function LeadDetailClient({
 
       {/* Right Context Column */}
       <div className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Conversion</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {lead.convertedDealId ? (
+              <Link href={`/deals/${lead.convertedDealId}`}>
+                <Button variant="outline" className="w-full">
+                  View Linked Deal
+                </Button>
+              </Link>
+            ) : canCreateDeal ? (
+              <Button
+                type="button"
+                className="w-full"
+                disabled={converting || lead.status === "disqualified"}
+                onClick={handleConvertToDeal}
+              >
+                {converting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ArrowRightCircle className="h-4 w-4" />
+                )}
+                Convert to Deal
+              </Button>
+            ) : (
+              <p className="text-xs text-[var(--text-secondary)]">
+                Deal conversion requires deal write permission.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>Company</CardTitle>

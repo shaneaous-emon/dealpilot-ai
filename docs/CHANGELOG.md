@@ -1,24 +1,23 @@
 # Changelog
 
-## [0.1.0] — 2026-11-20 — Phase 1: Foundation (Auth, Workspace, Roles & App Shell)
+## [1.0.0] — 2026-11-20 — MVP Release (Phases 3–9)
 ### Added
-- Design tokens (`#171717` minimal corporate palette, semantic status colors), `Inter` + `Noto Sans Bengali` fonts, and reusable UI/shared components (`Button`, `Input`, `Label`, `Select`, `Card`, `Dialog`, `Table`, `Skeleton`, `PageHeader`, `EmptyState`, `StatusChip`, `PermissionDenied`, `ConfirmDialog`).
-- Prisma schema & migration `20261120125236_phase1_auth_workspace_rbac`: Better Auth tables (`user`, `session`, `account`, `verification`) and tenancy/RBAC tables (`organizations`, `roles`, `permissions`, `role_permissions`, `organization_members`, `invitations`, `user_preferences`, `audit_logs`).
-- Seed script (`prisma/seed.ts`) with 31 permissions, 5 preset roles (`owner`, `sales_manager`, `bd_executive`, `presales`, `viewer`), workspace `Dcastalia Limited`, and initial Owner user.
-- Better Auth 1.7 server & client integration with invitation-only signup (`disableSignUp: true`), deactivated member session blocking, and rate limiting on login/reset/invite.
-- Server-side `getOrgContext()`, `requireOrgContext()`, `requirePermission()`, `canAccessRecord()`, append-only `writeAuditLog()`, and Next.js 16 `src/proxy.ts`.
-- Auth screens: `/login`, `/reset-password` (with dev-only copyable link), `/invite/[token]` (single-use SHA-256 hashed tokens, 7-day expiry).
-- Responsive App Shell (collapsible desktop sidebar, top bar, mobile bottom navigation) and pages: `/dashboard`, `/setup`, `/settings/workspace`, `/settings/members`, `/settings/audit`.
-- Mobile-ready REST endpoints: `/api/v1/me`, `/api/v1/workspace`, `/api/v1/members`, `/api/v1/members/[id]`, `/api/v1/invitations`, `/api/v1/invitations/[id]`.
-- Tests: unit tests (`permissions.test.ts`, `auth-tokens.test.ts`), real-MySQL cross-tenant integration tests (`workspace-tenant-isolation.test.ts`), and desktop+mobile Playwright E2E tests (`auth-workspace.spec.ts`).
+- **Phase 3 (Sales Pipeline & Deals):** `Pipeline`, `PipelineStage`, `Deal`, `DealStageHistory`, `DealContact`, `DealCommercial`, `SalesTarget` models & migrations; atomic Lead→Deal conversion; `@dnd-kit/core` Kanban board (`/pipeline`) with optimistic stage moves, rollback on error, Decimal weighted pipeline totals, stale badges; `/deals`, `/deals/[id]` (requirements, restricted commercials gated by `deals.view_commercials`, stage history), `/settings/pipeline`, `/targets`, and `/api/v1/{deals,pipelines,targets}`.
+- **Phase 4 (Daily Operations & My Day):** `Task`, `Activity`, `Meeting`, `Notification`, `Job` models; `TaskService` with 1-click Complete, "Complete & create next follow-up", quick +1d/+3d reschedule, and automatic `nextFollowUpAt` sync; reusable `<ActivityTimeline />` across Company, Lead, and Deal detail pages; `/tasks`, `/meetings`, Notification bell, upgraded My Day `/dashboard`, and idempotent background worker (`src/lib/jobs/worker-cycle.ts` + `src/worker/index.ts`).
+- **Phases 5 & 6 (AI Engine & AI Studio):** SSRF-protected HTML fetcher (`src/lib/fetcher/ssrf-guard.ts`, `safe-fetch.ts`) blocking private/loopback/link-local/metadata IPs & redirects; `@google/genai` provider adapter + deterministic fallback; Sensitive Data Guard; `<UNTRUSTED_EXTERNAL_CONTENT>` prompt-injection delimiters; per-user daily quota & `ai_usage_logs`; `/ai` (Communication Studio, Company Research with cited sources, Sales Coach), `/settings/ai`, `/settings/knowledge`.
+- **Phase 7 (Proposals & PDF):** Decimal line-item subtotal/discount/VAT/milestone math; version increment on post-approval edits; `proposals.approve` server guard; mark-sent +3d follow-up task; A4 HTML & Playwright headless PDF export (`/api/v1/proposals/[id]/pdf`) with `Noto Sans Bengali` and `DRAFT — NOT APPROVED` watermark prior to approval; `/proposals`, `/proposals/[id]`.
+- **Phase 8 (Analytics & Automations):** Single `MetricsService` powering both `/dashboard` and `/analytics` (15 KPI definitions, Recharts charts, `"How calculated"` tooltips, CSV export, printable reports); configurable automation rules at `/settings/automations` + lead-created first-touch trigger.
+- **Phase 9 (Hardening & PWA):** `src/app/manifest.ts`, online/offline indicator in `AppShell`, `ecosystem.config.cjs` for PM2, `docs/DEPLOYMENT.md`, comprehensive unit/integration/E2E tests.
+
+## [0.2.0] — 2026-11-20 — Phase 2: CRM
+### Added
+- `Industry`, `LeadSource`, `ServiceOption`, `Tag`, `EntityTag`, `Company`, `Contact`, `Lead`, `ImportBatch` models & seed data.
+- `/leads`, `/leads/[id]`, `/companies`, `/companies/[id]`, `/contacts`, `/contacts/[id]`, `/import`, `Ctrl+K` Global Search, Quick Create Lead with live duplicate detection, `+880` phone normalization, CSV formula-injection-safe export.
+
+## [0.1.0] — 2026-11-20 — Phase 1: Foundation
+### Added
+- Better Auth 1.7, RBAC (5 preset roles, 31 permissions), single-use SHA-256 invitations, append-only audit log, responsive App Shell.
 
 ## [0.0.1] — 2026-11-20 — Phase 0: Setup
 ### Added
-- Next.js 16.4 project (App Router, TypeScript strict, Tailwind 4, ESLint).
-- Prisma 7.10 with MySQL/MariaDB driver adapter, `prisma.config.ts`, init migration (`app_meta`).
-- `/api/health` endpoint and status home page showing database connectivity.
-- Server env validation with Zod; `.env.example`.
-- BDT Lakh/Crore and Bangladesh phone formatters with unit tests.
-- Vitest + Playwright (desktop + mobile) setup with sample tests.
-- Worker placeholder, `db:backup` and `db:test:reset` scripts.
-- Docs: blueprint (00–18), CLAUDE.md, DECISIONS, PROGRESS.
+- Next.js 16.4, Prisma 7.10 + MySQL/MariaDB driver adapter, `/api/health`, Vitest + Playwright tooling.
