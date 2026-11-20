@@ -16,3 +16,9 @@ export function formatDateTime(date: Date | string, timeZone = DEFAULT_TIMEZONE)
   const d = typeof date === "string" ? new Date(date) : date;
   return formatInTimeZone(d, timeZone, "d MMM yyyy, h:mm a");
 }
+
+export function isPastDue(date: Date | string | null | undefined, now = new Date()): boolean {
+  if (!date) return false;
+  const d = typeof date === "string" ? new Date(date) : date;
+  return d.getTime() < now.getTime();
+}

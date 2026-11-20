@@ -144,9 +144,74 @@ async function main() {
 
   await prisma.appMeta.upsert({
     where: { key: "schema_phase" },
-    create: { key: "schema_phase", value: "1" },
-    update: { value: "1" },
+    create: { key: "schema_phase", value: "2" },
+    update: { value: "2" },
   });
+
+  // Seed default industries (global)
+  const defaultIndustries = [
+    "Real Estate",
+    "Manufacturing",
+    "Financial Services",
+    "Healthcare",
+    "Education",
+    "Retail & E-commerce",
+    "FMCG",
+    "Technology",
+    "Telecommunications",
+    "Hospitality",
+    "Corporate/Conglomerate",
+    "Others",
+  ];
+  for (const name of defaultIndustries) {
+    const existing = await prisma.industry.findFirst({ where: { organizationId: null, name } });
+    if (!existing) {
+      await prisma.industry.create({ data: { organizationId: null, name } });
+    }
+  }
+
+  // Seed default lead sources for org
+  const defaultSources = [
+    "Website Inquiry",
+    "LinkedIn",
+    "Facebook",
+    "Referral",
+    "Cold Calling",
+    "Email Outreach",
+    "Networking Event",
+    "Existing Client",
+    "Other",
+  ];
+  for (const name of defaultSources) {
+    const existing = await prisma.leadSource.findFirst({ where: { organizationId: org.id, name } });
+    if (!existing) {
+      await prisma.leadSource.create({
+        data: { organizationId: org.id, name, sourceType: name },
+      });
+    }
+  }
+
+  // Seed default service options for org
+  const defaultServices = [
+    "Corporate Website",
+    "Real Estate Website",
+    "E-commerce",
+    "Mobile App",
+    "Custom Software",
+    "ERP",
+    "UI/UX",
+    "SEO",
+    "Digital Marketing",
+    "Portal",
+  ];
+  for (const name of defaultServices) {
+    const existing = await prisma.serviceOption.findFirst({
+      where: { organizationId: org.id, name },
+    });
+    if (!existing) {
+      await prisma.serviceOption.create({ data: { organizationId: org.id, name } });
+    }
+  }
 
   console.log(`Seed complete: workspace="${org.name}" (${org.slug}), roles=${roleMap.size}`);
   if (createdOwner) {

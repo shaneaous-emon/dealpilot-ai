@@ -39,6 +39,10 @@ model User {
   sentInvitations Invitation[]         @relation("InvitedBy")
   preferences     UserPreference[]
   auditLogs       AuditLog[]           @relation("AuditActor")
+  ownedCompanies  Company[]            @relation("CompanyOwner")
+  ownedContacts   Contact[]            @relation("ContactOwner")
+  ownedLeads      Lead[]               @relation("LeadOwner")
+  importBatches   ImportBatch[]        @relation("ImportCreator")
 
   @@map("user")
 }
@@ -106,11 +110,19 @@ model Organization {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  members     OrganizationMember[]
-  roles       Role[]
-  invitations Invitation[]
-  preferences UserPreference[]
-  auditLogs   AuditLog[]
+  members        OrganizationMember[]
+  roles          Role[]
+  invitations    Invitation[]
+  preferences    UserPreference[]
+  auditLogs      AuditLog[]
+  industries     Industry[]
+  leadSources    LeadSource[]
+  serviceOptions ServiceOption[]
+  tags           Tag[]
+  companies      Company[]
+  contacts       Contact[]
+  leads          Lead[]
+  importBatches  ImportBatch[]
 
   @@map("organizations")
 }
@@ -230,4 +242,199 @@ model AuditLog {
   @@index([organizationId, createdAt])
   @@index([organizationId, entityType, entityId])
   @@map("audit_logs")
+}
+
+// ============================================================================
+// B. CRM — Companies, Contacts, Leads & Options (Phase 2)
+// ============================================================================
+
+model Industry {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String?  @map("organization_id") @db.Char(36) // NULL = global default
+  name           String   @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  companies    Company[]
+
+  @@index([organizationId, name])
+  @@map("industries")
+}
+
+model LeadSource {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @map("organization_id") @db.Char(36)
+  name           String   @db.VarChar(128)
+  sourceType     String   @map("source_type") @db.VarChar(64)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leads        Lead[]
+
+  @@index([organizationId, name])
+  @@map("lead_sources")
+}
+
+model ServiceOption {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @map("organization_id") @db.Char(36)
+  name           String   @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, name])
+  @@map("service_options")
+}
+
+model Tag {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @map("organization_id") @db.Char(36)
+  name           String   @db.VarChar(64)
+  color          String?  @db.VarChar(32)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entityTags   EntityTag[]
+
+  @@unique([organizationId, name])
+  @@map("tags")
+}
+
+model EntityTag {
+  id             String @id @default(uuid()) @db.Char(36)
+  organizationId String @map("organization_id") @db.Char(36)
+  tagId          String @map("tag_id") @db.Char(36)
+  entityType     String @map("entity_type") @db.VarChar(32) // company | contact | lead | deal
+  entityId       String @map("entity_id") @db.Char(36)
+
+  tag Tag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([tagId, entityType, entityId])
+  @@index([organizationId, entityType, entityId])
+  @@map("entity_tags")
+}
+
+model Company {
+  id             String    @id @default(uuid()) @db.Char(36)
+  organizationId String    @map("organization_id") @db.Char(36)
+  name           String    @db.VarChar(191)
+  normalizedName String    @map("normalized_name") @db.VarChar(191)
+  website        String?   @db.VarChar(255)
+  domain         String?   @db.VarChar(191)
+  industryId     String?   @map("industry_id") @db.Char(36)
+  sizeBand       String?   @map("size_band") @db.VarChar(64)
+  country        String?   @default("Bangladesh") @db.VarChar(64)
+  city           String?   @db.VarChar(128)
+  address        String?   @db.Text
+  linkedinUrl    String?   @map("linkedin_url") @db.VarChar(255)
+  facebookUrl    String?   @map("facebook_url") @db.VarChar(255)
+  phone          String?   @db.VarChar(64)
+  email          String?   @db.VarChar(191)
+  ownerId        String?   @map("owner_id") @db.VarChar(64)
+  status         String    @default("active") @db.VarChar(32) // active | archived
+  description    String?   @db.Text
+  isDemo         Boolean   @default(false) @map("is_demo")
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  industry     Industry?    @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  owner        User?        @relation("CompanyOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  contacts     Contact[]
+  leads        Lead[]
+
+  @@index([organizationId, domain])
+  @@index([organizationId, normalizedName])
+  @@index([organizationId, status, deletedAt])
+  @@map("companies")
+}
+
+model Contact {
+  id               String    @id @default(uuid()) @db.Char(36)
+  organizationId   String    @map("organization_id") @db.Char(36)
+  companyId        String?   @map("company_id") @db.Char(36)
+  firstName        String    @map("first_name") @db.VarChar(128)
+  lastName         String?   @map("last_name") @db.VarChar(128)
+  designation      String?   @db.VarChar(128)
+  email            String?   @db.VarChar(191)
+  phone            String?   @db.VarChar(64)
+  whatsapp         String?   @db.VarChar(64)
+  linkedinUrl      String?   @map("linkedin_url") @db.VarChar(255)
+  preferredChannel String?   @map("preferred_channel") @db.VarChar(32) // email | phone | whatsapp | linkedin
+  ownerId          String?   @map("owner_id") @db.VarChar(64)
+  consentNotes     String?   @map("consent_notes") @db.Text
+  isDemo           Boolean   @default(false) @map("is_demo")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company      Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  owner        User?        @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  primaryLeads Lead[]       @relation("LeadPrimaryContact")
+
+  @@index([organizationId, email])
+  @@index([organizationId, phone])
+  @@index([organizationId, companyId])
+  @@map("contacts")
+}
+
+model Lead {
+  id                  String    @id @default(uuid()) @db.Char(36)
+  organizationId      String    @map("organization_id") @db.Char(36)
+  companyId           String    @map("company_id") @db.Char(36)
+  primaryContactId    String?   @map("primary_contact_id") @db.Char(36)
+  ownerId             String    @map("owner_id") @db.VarChar(64)
+  sourceId            String?   @map("source_id") @db.Char(36)
+  status              String    @default("new") @db.VarChar(32) // new | contacted | discovery | qualified | nurture | disqualified | converted
+  health              String    @default("warm") @db.VarChar(32) // hot | warm | cold | nurture
+  estimatedValue      Decimal?  @map("estimated_value") @db.Decimal(14, 2)
+  currency            String    @default("BDT") @db.Char(3)
+  serviceInterestJson Json?     @map("service_interest_json")
+  needSummary         String?   @map("need_summary") @db.Text
+  budgetRange         String?   @map("budget_range") @db.VarChar(128)
+  timeline            String?   @db.VarChar(128)
+  decisionProcess     String?   @map("decision_process") @db.Text
+  fitScore            Int?      @map("fit_score")
+  nextFollowUpAt      DateTime? @map("next_follow_up_at")
+  lastActivityAt      DateTime? @map("last_activity_at")
+  convertedDealId     String?   @map("converted_deal_id") @db.Char(36)
+  disqualifyReason    String?   @map("disqualify_reason") @db.Text
+  notes               String?   @db.Text
+  isDemo              Boolean   @default(false) @map("is_demo")
+  deletedAt           DateTime? @map("deleted_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company        Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  primaryContact Contact?     @relation("LeadPrimaryContact", fields: [primaryContactId], references: [id], onDelete: SetNull)
+  owner          User         @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  source         LeadSource?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, ownerId, status])
+  @@index([organizationId, nextFollowUpAt])
+  @@index([organizationId, companyId])
+  @@map("leads")
+}
+
+model ImportBatch {
+  id              String   @id @default(uuid()) @db.Char(36)
+  organizationId  String   @map("organization_id") @db.Char(36)
+  entityType      String   @map("entity_type") @db.VarChar(32) // leads | companies | contacts
+  filename        String   @db.VarChar(255)
+  totalRows       Int      @map("total_rows")
+  createdRows     Int      @map("created_rows")
+  skippedRows     Int      @map("skipped_rows")
+  errorReportJson Json?    @map("error_report_json")
+  createdById     String   @map("created_by") @db.VarChar(64)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation("ImportCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt])
+  @@map("import_batches")
 }
