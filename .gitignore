@@ -39,3 +39,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# DealPilot
+/src/generated/
+/storage/*
+!/storage/.gitkeep
+/backups/*
+!/backups/.gitkeep
+/test-results/
+/playwright-report/
+!.env.example

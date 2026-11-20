@@ -1,0 +1,22 @@
+// DealPilot AI — Prisma schema (MySQL 8 / MariaDB via XAMPP locally)
+// Rules: UUID ids, organization_id on every tenant table, DECIMAL(14,2) for money,
+// snake_case table names via @@map, UTC timestamps. See docs/blueprint/04-database-design.md
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// Phase 0: tiny model that proves migrations work end-to-end.
+// Real tables (organizations, members, ...) start in Phase 1.
+model AppMeta {
+  key       String   @id @db.VarChar(64)
+  value     String   @db.VarChar(255)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_meta")
+}
