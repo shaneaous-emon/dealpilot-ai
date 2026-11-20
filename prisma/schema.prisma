@@ -11,12 +11,223 @@ datasource db {
   provider = "mysql"
 }
 
-// Phase 0: tiny model that proves migrations work end-to-end.
-// Real tables (organizations, members, ...) start in Phase 1.
 model AppMeta {
   key       String   @id @db.VarChar(64)
   value     String   @db.VarChar(255)
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("app_meta")
+}
+
+// ============================================================================
+// A. Identity, Tenancy & Access (Phase 1)
+// ============================================================================
+
+model User {
+  id            String   @id @default(uuid()) @db.VarChar(64)
+  name          String   @db.VarChar(191)
+  email         String   @unique @db.VarChar(191)
+  emailVerified Boolean  @default(false) @map("email_verified")
+  image         String?  @db.Text
+  status        String   @default("active") @db.VarChar(32) // active | disabled
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  sessions        Session[]
+  accounts        Account[]
+  memberships     OrganizationMember[]
+  sentInvitations Invitation[]         @relation("InvitedBy")
+  preferences     UserPreference[]
+  auditLogs       AuditLog[]           @relation("AuditActor")
+
+  @@map("user")
+}
+
+model Session {
+  id                   String   @id @default(uuid()) @db.VarChar(64)
+  expiresAt            DateTime @map("expires_at")
+  token                String   @unique @db.VarChar(255)
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+  ipAddress            String?  @map("ip_address") @db.VarChar(64)
+  userAgent            String?  @map("user_agent") @db.Text
+  userId               String   @map("user_id") @db.VarChar(64)
+  activeOrganizationId String?  @map("active_organization_id") @db.Char(36)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(uuid()) @db.VarChar(64)
+  accountId             String    @map("account_id") @db.VarChar(191)
+  providerId            String    @map("provider_id") @db.VarChar(64)
+  userId                String    @map("user_id") @db.VarChar(64)
+  accessToken           String?   @map("access_token") @db.Text
+  refreshToken          String?   @map("refresh_token") @db.Text
+  idToken               String?   @map("id_token") @db.Text
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                 String?   @db.Text
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(uuid()) @db.VarChar(64)
+  identifier String   @db.VarChar(191)
+  value      String   @db.Text
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model Organization {
+  id              String   @id @default(uuid()) @db.Char(36)
+  name            String   @db.VarChar(191)
+  slug            String   @unique @db.VarChar(128)
+  timezone        String   @default("Asia/Dhaka") @db.VarChar(64)
+  defaultCurrency String   @default("BDT") @map("default_currency") @db.Char(3)
+  locale          String   @default("en") @db.VarChar(16)
+  industry        String?  @db.VarChar(128)
+  logoKey         String?  @map("logo_key") @db.VarChar(255)
+  settingsJson    Json?    @map("settings_json")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  members     OrganizationMember[]
+  roles       Role[]
+  invitations Invitation[]
+  preferences UserPreference[]
+  auditLogs   AuditLog[]
+
+  @@map("organizations")
+}
+
+model Role {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String?  @map("organization_id") @db.Char(36)
+  key            String   @db.VarChar(64)
+  name           String   @db.VarChar(128)
+  isSystem       Boolean  @default(false) @map("is_system")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization    Organization?        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rolePermissions RolePermission[]
+  members         OrganizationMember[]
+  invitations     Invitation[]
+
+  @@index([organizationId, key])
+  @@map("roles")
+}
+
+model Permission {
+  id          String @id @default(uuid()) @db.Char(36)
+  key         String @unique @db.VarChar(128)
+  description String @db.VarChar(255)
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Char(36)
+  permissionId String @map("permission_id") @db.Char(36)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model OrganizationMember {
+  id             String    @id @default(uuid()) @db.Char(36)
+  organizationId String    @map("organization_id") @db.Char(36)
+  userId         String    @map("user_id") @db.VarChar(64)
+  roleId         String    @map("role_id") @db.Char(36)
+  status         String    @default("active") @db.VarChar(32) // invited | active | deactivated
+  joinedAt       DateTime? @map("joined_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+model Invitation {
+  id             String    @id @default(uuid()) @db.Char(36)
+  organizationId String    @map("organization_id") @db.Char(36)
+  email          String    @db.VarChar(191)
+  roleId         String    @map("role_id") @db.Char(36)
+  tokenHash      String    @unique @map("token_hash") @db.Char(64)
+  invitedById    String    @map("invited_by") @db.VarChar(64)
+  expiresAt      DateTime  @map("expires_at")
+  acceptedAt     DateTime? @map("accepted_at")
+  revokedAt      DateTime? @map("revoked_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  invitedBy    User         @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, email])
+  @@map("invitations")
+}
+
+model UserPreference {
+  id                String   @id @default(uuid()) @db.Char(36)
+  userId            String   @map("user_id") @db.VarChar(64)
+  organizationId    String   @map("organization_id") @db.Char(36)
+  language          String   @default("en") @db.VarChar(8) // en | bn
+  tableSettingsJson Json?    @map("table_settings_json")
+  savedFiltersJson  Json?    @map("saved_filters_json")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+  @@map("user_preferences")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @map("organization_id") @db.Char(36)
+  actorId        String?  @map("actor_id") @db.VarChar(64)
+  action         String   @db.VarChar(128)
+  entityType     String   @map("entity_type") @db.VarChar(64)
+  entityId       String?  @map("entity_id") @db.VarChar(64)
+  metadataJson   Json?    @map("metadata_json")
+  ip             String?  @db.VarChar(64)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, entityType, entityId])
+  @@map("audit_logs")
 }

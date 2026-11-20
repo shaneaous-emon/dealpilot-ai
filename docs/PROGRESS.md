@@ -3,37 +3,29 @@
 _Last updated: 20 Nov 2026_
 
 ## Current phase
-**Phase 0 — Discovery & Setup: ✅ Complete & Verified on PC (XAMPP MariaDB 10.11). Ready for Phase 1.**
+**Phase 1 — Foundation (Auth, Workspace, Roles & App Shell): ✅ Complete & Verified. Waiting for Emon's review & approval before Phase 2.**
 
-## Phase 0 — status
+## Phase Summary
+| Phase | Name | Status | Tag |
+|---|---|---|---|
+| Phase 0 | Discovery & Setup | ✅ Complete & verified on PC (XAMPP MariaDB 10.11) | `v0.0.0` |
+| Phase 1 | Foundation (Auth, Workspace, RBAC, Shell) | ✅ Complete & verified (all tests passing) | `v0.1.0` |
+| Phase 2 | CRM (Companies, Contacts, Leads, Import/Export) | ⏳ Next | — |
+
+## Phase 1 — status
 | Item | Status |
 |---|---|
-| Next.js 16.4 (App Router, TypeScript strict, Tailwind 4, ESLint, `src/`) | ✅ Done |
-| Prisma 7.10 + MariaDB/MySQL driver adapter + `prisma.config.ts` | ✅ Done |
-| Init migration (`app_meta` table) | ✅ Applied on `dealpilot_ai` & `dealpilot_ai_test` |
-| `/api/health` route + status home page | ✅ Verified (200 OK, MariaDB 10.11) |
-| Env validation (`src/lib/env.ts`), `.env.example`, local `.env` | ✅ Done |
-| BDT (Lakh/Crore) + BD phone formatters with unit tests | ✅ Done (7/7 passing) |
-| Vitest + Playwright config, sample unit + e2e tests | ✅ Verified (desktop + mobile 4/4 passing) |
-| Worker placeholder (`npm run worker`) | ✅ Done |
-| `db:backup` (XAMPP mysqldump), `db:test:reset` scripts | ✅ `db:backup` verified |
-| Folder structure, docs, CLAUDE.md | ✅ Done |
-| shadcn/ui init | ⏳ Scheduled as first slice of Phase 1 |
-
-## Exit gate (verified on PC)
-- [x] `npm install` succeeds (Prisma Client 7.10.1 generated)
-- [x] `npx prisma migrate deploy` applies `20261120000000_init` to `dealpilot_ai` & `dealpilot_ai_test`
-- [x] `npm run db:seed` succeeds
-- [x] `npm run db:backup` writes timestamped `.sql` to `backups/`
-- [x] `npm run build` succeeds
-- [x] `/` shows "Database (MySQL): Connected" and `/api/health` returns `"ok": true`
-- [x] `npm run lint`, `npm run typecheck`, `npm run test` (7/7) pass
-- [x] `PW_CHANNEL=chrome npm run test:e2e` (4/4 desktop + mobile) passes
-
-## Known gaps / notes
-- `shadcn/ui` will be initialized at the start of Phase 1 along with design tokens from `05-design-system-ux.md`.
-- `npm run db:test:reset` runs `prisma migrate reset --force`, which is intended for human terminal runs; automated integration tests will use `prisma migrate deploy` + targeted table cleanup on `dealpilot_ai_test`.
+| Design tokens (`05-design-system-ux.md`), `Inter` + `Noto Sans Bengali`, UI & shared primitives | ✅ Done |
+| Prisma schema + migration (`20261120125236_phase1_auth_workspace_rbac`) on dev & test DBs | ✅ Done |
+| System preset roles (5) + permission catalogue (31) + initial workspace (`Dcastalia Limited`) + Owner seed | ✅ Done |
+| Better Auth 1.7 (email+password, invitation-only, deactivated user session block, rate limiting) | ✅ Done |
+| `getOrgContext()`, `requireOrgContext()`, `requirePermission()`, `canAccessRecord()` | ✅ Done |
+| Auth screens: `/login`, `/reset-password`, `/invite/[token]` | ✅ Done |
+| App Shell (collapsible desktop sidebar, top bar, mobile bottom nav) + loading/error boundaries | ✅ Done |
+| Workspace screens: `/dashboard`, `/setup`, `/settings/workspace`, `/settings/members`, `/settings/audit` | ✅ Done |
+| Versioned API routes: `/api/v1/me`, `/workspace`, `/members`, `/members/[id]`, `/invitations`, `/invitations/[id]` | ✅ Done |
+| Unit tests (permissions, tokens, rate limiter) + Integration cross-tenant tests + E2E (desktop + mobile) | ✅ Done (18/18 Vitest, 6/6 Playwright) |
 
 ## Next
-**Phase 1 — Foundation**: Better Auth, workspace, members, invitations, roles/permissions, org context, app shell, design tokens + shadcn/ui, audit log. Spec: `docs/blueprint/06-module-auth-workspace.md` & `docs/blueprint/05-design-system-ux.md`.
-Open questions Q1 & Q2 answered and recorded in `docs/DECISIONS.md` (D-005).
+**Phase 2 — CRM (Companies, Contacts, Leads)**: Spec in `docs/blueprint/08-module-crm.md`.
+Wait for Emon's Phase 1 approval and (when ready for import) Google Sheet CSV header row (Q3).
